@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#20252b">
+<title>My Wardrobe Tracker</title>
+<style>
+:root{color-scheme:light;--bg:#f4f5f7;--card:#fff;--ink:#20252b;--muted:#69717c;--line:#e2e5e9;--accent:#344b63;--soft:#edf1f5;--danger:#a63d3d;--warn:#95651c;--good:#28734b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:850px;margin:auto;padding:22px 15px 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}h1{font-size:27px;margin:0}h2{font-size:17px;margin:0 0 12px}p{margin:5px 0;color:var(--muted)}.sub{font-size:13px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.stat,.panel,.item{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:14px}.stat strong{display:block;font-size:26px}.stat span{font-size:12px;color:var(--muted)}
+.actions,.tabs,.filters,.item-actions{display:flex;gap:8px;flex-wrap:wrap}.actions{margin:12px 0 18px}
+button,.button{border:0;border-radius:10px;padding:10px 13px;background:var(--accent);color:white;font:inherit;font-weight:600;cursor:pointer}
+button.secondary{background:var(--soft);color:var(--ink)}button.danger{background:#f8eaea;color:var(--danger)}button.warn{background:#f7f0e3;color:var(--warn)}button.small{padding:7px 10px;font-size:13px}button:focus,input:focus,select:focus{outline:3px solid #9bb4cf;outline-offset:1px}
+.tabs{margin:15px 0}.tabs button{flex:1;min-width:110px}.tabs button.active,.filters button.active{background:var(--accent);color:#fff}
+.panel{margin:14px 0}.hidden{display:none!important}
+label{display:block;font-size:13px;font-weight:650;margin:9px 0 5px}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.formgrid .full{grid-column:1/-1}
+.item-list{display:grid;gap:10px;margin-top:12px}.item-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.item-name{font-weight:700;font-size:16px}.pill{font-size:12px;border-radius:30px;padding:4px 9px;background:var(--soft);white-space:nowrap}.pill.max{background:#f8eaea;color:var(--danger)}.pill.basket{background:#f7f0e3;color:var(--warn)}
+.track{height:8px;background:#e9edf1;border-radius:10px;overflow:hidden;margin:12px 0}.fill{height:100%;background:#c18a36;border-radius:10px}.item-actions{justify-content:flex-end;margin-top:10px}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+.category-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.category-row:last-child{border:0}
+.note{font-size:12px;color:var(--muted);margin-top:15px}.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20252b;color:white;padding:10px 15px;border-radius:10px;display:none;max-width:90%;z-index:5}
+@media(max-width:540px){main{padding:16px 11px 36px}.formgrid{grid-template-columns:1fr}.formgrid .full{grid-column:auto}.top{align-items:flex-start}.top h1{font-size:23px}.stats{gap:7px}.stat{padding:11px}.stat strong{font-size:23px}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1>My Wardrobe</h1><div class="sub">A little system for keeping clothes in rotation.</div></div>
+    <button class="secondary small" id="manageCatsBtn">Manage categories</button>
+  </header>
+  <section class="stats">
+    <div class="stat"><strong id="wardrobeCount">0</strong><span>In wardrobe</span></div>
+    <div class="stat"><strong id="maxCount">0</strong><span>At max</span></div>
+    <div class="stat"><strong id="basketCount">0</strong><span>In basket</span></div>
+  </section>
+  <div class="actions">
+    <button id="addBtn">＋ Add clothing item</button>
+    <button class="secondary" id="exportBtn">Export backup</button>
+    <button class="secondary" id="importBtn">Import backup</button>
+    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-view="Wardrobe" class="active">Wardrobe</button>
+    <button data-view="At max">At max</button>
+    <button data-view="Basket">Basket</button>
+    <button data-view="All">All items</button>
+  </nav>
+  <section id="editor" class="panel hidden">
+    <h2 id="editorTitle">Add clothing item</h2>
+    <form id="itemForm">
+      <div class="formgrid">
+        <div class="full"><label for="itemName">Item name</label><input id="itemName" required maxlength="80" placeholder="e.g. Navy blue hoodie"></div>
+        <div><label for="itemCategory">Category</label><select id="itemCategory"></select></div>
+        <div><label for="itemMax">Maximum wears</label><input id="itemMax" type="number" min="1" max="99" value="3" required></div>
+      </div>
+      <div class="actions"><button type="submit" id="saveItemBtn">Save item</button><button type="button" class="secondary" id="cancelEdit">Cancel</button></div>
+    </form>
+  </section>
+  <section id="categoryPanel" class="panel hidden">
+    <h2>Manage categories</h2>
+    <p class="sub">Add categories, rename them, or remove ones you no longer use. If a category is in use, you'll be asked where to move those items.</p>
+    <form id="categoryForm">
+      <label for="newCategory">New category</label>
+      <div class="actions"><input id="newCategory" maxlength="40" placeholder="e.g. Coats" required><button type="submit">Add category</button></div>
+    </form>
+    <div id="categoryList"></div>
+    <button class="secondary" id="closeCats">Close</button>
+  </section>
+  <section class="panel">
+    <div class="item-head"><h2 id="listTitle">Wardrobe</h2><span class="sub" id="itemTotal"></span></div>
+    <div class="filters" id="categoryFilters"></div>
+    <div class="item-list" id="items"></div>
+  </section>
+  <p class="note">Your changes save automatically in this browser on this device. Use Export backup occasionally to keep a separate copy. Browser storage can be cleared, so a backup is recommended.</p>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const STORAGE_KEY='myWardrobeTracker.v1';
+const defaultCategories=[
+  {name:'T-shirt',max:1},{name:'Socks',max:1},{name:'Underwear',max:1},
+  {name:'Jumper',max:2},{name:'Hoodie',max:3},{name:'Jeans',max:3},
+  {name:'Jogging bottoms',max:3},{name:'Other outerwear',max:3}
+];
+const initialItems=[
+  {id:3,name:'Grey',category:'Jeans',max:3,count:0,status:'wardrobe'},
+  {id:4,name:'Blue',category:'Jeans',max:3,count:0,status:'wardrobe'},
+  {id:5,name:'Black',category:'Jeans',max:3,count:0,status:'wardrobe'},
+  {id:7,name:'Navy',category:'Hoodie',max:3,count:0,status:'wardrobe'},
+  {id:8,name:'White',category:'Hoodie',max:3,count:0,status:'wardrobe'},
+  {id:9,name:'Black sweatshirt old',category:'Hoodie',max:3,count:0,status:'wardrobe'}
+];
+let data=loadData(), view='Wardrobe', categoryFilter='All', editingId=null;
+function loadData(){
+  try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const d=JSON.parse(raw);if(Array.isArray(d.items)&&Array.isArray(d.categories))return d;}}
+  catch(e){}
+  return {items:initialItems,categories:defaultCategories,nextId:10};
+}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(data));render();}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2300);}
+function el(id){return document.getElementById(id);}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setView(v){view=v;categoryFilter='All';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));render();}
+function openEditor(item=null){
+  editingId=item?item.id:null;el('editorTitle').textContent=item?'Edit clothing item':'Add clothing item';
+  el('itemName').value=item?item.name:'';populateCategorySelect(item?item.category:null);
+  el('itemMax').value=item?item.max:(data.categories.find(c=>c.name===el('itemCategory').value)?.max||1);
+  el('editor').classList.remove('hidden');el('categoryPanel').classList.add('hidden');
+  el('saveItemBtn').textContent=item?'Save changes':'Add to wardrobe';
+  el('editor').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function populateCategorySelect(selected){
+  el('itemCategory').innerHTML=data.categories.map(c=>`<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+  if(selected&&data.categories.some(c=>c.name===selected))el('itemCategory').value=selected;
+  else if(data.categories.length)el('itemCategory').value=data.categories[0].name;
+}
+el('itemCategory').addEventListener('change',()=>{const c=data.categories.find(x=>x.name===el('itemCategory').value);if(c)el('itemMax').value=c.max;});
+el('itemForm').addEventListener('submit',e=>{
+  e.preventDefault();const name=el('itemName').value.trim(),category=el('itemCategory').value,max=Number(el('itemMax').value);
+  if(!name||!category||!Number.isInteger(max)||max<1||max>99)return;
+  if(editingId!==null){const item=data.items.find(x=>x.id===editingId);if(item){item.name=name;item.category=category;item.max=max;item.count=Math.min(item.count,max);}}
+  else data.items.push({id:data.nextId++,name,category,max,count:0,status:'wardrobe'});
+  el('editor').classList.add('hidden');save();toast(editingId!==null?'Item updated':'Item added');editingId=null;
+});
+el('cancelEdit').onclick=()=>el('editor').classList.add('hidden');
+function render(){
+  el('wardrobeCount').textContent=data.items.filter(x=>x.status==='wardrobe'&&x.count<x.max).length;
+  el('maxCount').textContent=data.items.filter(x=>x.status==='wardrobe'&&x.count>=x.max).length;
+  el('basketCount').textContent=data.items.filter(x=>x.status==='basket').length;
+  el('listTitle').textContent=view==='All'?'All items':view;
+  let list=data.items.filter(x=>{
+    const section=view==='All'||(view==='Wardrobe'&&x.status==='wardrobe'&&x.count<x.max)||(view==='At max'&&x.status==='wardrobe'&&x.count>=x.max)||(view==='Basket'&&x.status==='basket');
+    return section&&(categoryFilter==='All'||x.category===categoryFilter);
+  });
+  el('itemTotal').textContent=list.length+' item'+(list.length===1?'':'s');
+  el('categoryFilters').innerHTML='<button class="small '+(categoryFilter==='All'?'active':'secondary')+'" data-cat="All">All categories</button>'+data.categories.map(c=>`<button class="small ${categoryFilter===c.name?'active':'secondary'}" data-cat="${escapeHtml(c.name)}">${escapeHtml(c.name)}</button>`).join('');
+  el('categoryFilters').querySelectorAll('button').forEach(b=>b.onclick=()=>{categoryFilter=b.dataset.cat;render();});
+  el('items').innerHTML=list.length?list.map(item=>{
+    const isBasket=item.status==='basket',atMax=item.count>=item.max;
+    const status=isBasket?'<span class="pill basket">In basket</span>':atMax?'<span class="pill max">At maximum</span>':`<span class="pill">${item.count}/${item.max} wears</span>`;
+    const fill=Math.min(100,item.count/item.max*100);
+    let action=isBasket?`<button class="small" data-action="washed" data-id="${item.id}">✓ Washed – return to wardrobe</button>`:atMax?`<button class="small warn" data-action="basket" data-id="${item.id}">Move to basket</button>`:`<button class="small" data-action="wear" data-id="${item.id}">＋ Wore today</button>`;
+    return `<article class="item"><div class="item-head"><div><div class="item-name">${escapeHtml(item.name)}</div><div class="sub">${escapeHtml(item.category)}</div></div>${status}</div><div class="track"><div class="fill" style="width:${fill}%"></div></div><div class="sub">${isBasket?'Waiting to be washed':atMax?'Maximum wears reached':(item.max-item.count)+' wear(s) remaining'}</div><div class="item-actions">${action}<button class="small secondary" data-action="edit" data-id="${item.id}">Edit</button><button class="small danger" data-action="delete" data-id="${item.id}">Remove</button></div></article>`;
+  }).join(''):'<div class="empty">Nothing in this section yet.</div>';
+}
+el('items').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-action]');if(!b)return;const id=Number(b.dataset.id),item=data.items.find(x=>x.id===id);if(!item)return;
+  switch(b.dataset.action){
+    case 'wear':item.count=Math.min(item.max,item.count+1);save();toast(item.count>=item.max?'Maximum reached – move it to the basket when ready':'Wear recorded');break;
+    case 'basket':item.status='basket';save();toast('Moved to basket');break;
+    case 'washed':item.count=0;item.status='wardrobe';save();toast('Freshly washed – back in wardrobe');break;
+    case 'edit':openEditor(item);break;
+    case 'delete':if(confirm(`Remove "${item.name}" from your wardrobe?`)){data.items=data.items.filter(x=>x.id!==id);save();}break;
+  }
+});
+el('addBtn').onclick=()=>openEditor();
+el('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b)setView(b.dataset.view);});
+function openCategories(){el('categoryPanel').classList.remove('hidden');el('editor').classList.add('hidden');renderCategories();el('categoryPanel').scrollIntoView({behavior:'smooth'});}
+el('manageCatsBtn').onclick=openCategories;el('closeCats').onclick=()=>el('categoryPanel').classList.add('hidden');
+function renderCategories(){
+  el('categoryList').innerHTML=data.categories.map((c,i)=>`<div class="category-row"><div><strong>${escapeHtml(c.name)}</strong><div class="sub">Default maximum: ${c.max} wear(s) · ${data.items.filter(x=>x.category===c.name).length} item(s)</div></div><div class="item-actions"><button class="small secondary" data-cat-action="rename" data-index="${i}">Rename</button><button class="small danger" data-cat-action="delete" data-index="${i}">Delete</button></div></div>`).join('')||'<p>No categories yet.</p>';
+}
+el('categoryForm').addEventListener('submit',e=>{e.preventDefault();const name=el('newCategory').value.trim();if(!name)return;if(data.categories.some(c=>c.name.toLowerCase()===name.toLowerCase())){alert('That category already exists.');return;}data.categories.push({name,max:3});el('newCategory').value='';save();renderCategories();toast('Category added');});
+el('categoryList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-cat-action]');if(!b)return;const i=Number(b.dataset.index),cat=data.categories[i];if(!cat)return;
+  if(b.dataset.catAction==='rename'){
+    const name=prompt('Rename category:',cat.name);if(!name||!name.trim())return;const clean=name.trim();
+    if(data.categories.some((c,j)=>j!==i&&c.name.toLowerCase()===clean.toLowerCase())){alert('That category already exists.');return;}
+    data.items.forEach(x=>{if(x.category===cat.name)x.category=clean;});cat.name=clean;if(categoryFilter===data.categories[i].name)categoryFilter=clean;save();renderCategories();toast('Category renamed');
+  }else{
+    const used=data.items.filter(x=>x.category===cat.name);
+    if(used.length){const options=data.categories.filter((c,j)=>j!==i);if(!options.length){alert('Add another category before deleting this one, so your items have somewhere to go.');return;}
+      const target=prompt('Move '+used.length+' item(s) into which category?\\n'+options.map(c=>c.name).join('\\n'),options[0].name);
+      if(!target)return;if(!options.some(c=>c.name===target)){alert('Please enter one of the listed category names exactly.');return;}used.forEach(x=>x.category=target);
+    }
+    data.categories.splice(i,1);categoryFilter='All';save();renderCategories();toast('Category deleted');
+  }
+});
+el('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='my-wardrobe-backup.json';a.click();URL.revokeObjectURL(url);toast('Backup exported');};
+el('importBtn').onclick=()=>el('importFile').click();
+el('importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());if(!Array.isArray(d.items)||!Array.isArray(d.categories))throw Error();if(!confirm('Import this backup and replace the wardrobe currently saved in this browser?'))return;data=d;save();toast('Backup restored');}catch(err){alert('That file does not look like a valid wardrobe backup.');}e.target.value='';});
+render();
+</script>
+</body>
+</html>
